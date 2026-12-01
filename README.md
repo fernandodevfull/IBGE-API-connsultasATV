@@ -1,9 +1,5 @@
 # Atividade: grafos e localização de municípios (C)
 
-## Estrutura
-- `include/ibge_api.h`: cabeçalho da biblioteca IBGE (do professor)
-- `lib/libibge.so`: biblioteca IBGE compilada (Linux x86-64); faz as consultas ao IBGE usando o `curl`
-- `src/`: código da atividade
 
 ## Como compilar e rodar (Linux ou WSL, com gcc, make e curl instalados)
 ```
