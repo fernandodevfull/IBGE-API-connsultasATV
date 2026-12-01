@@ -16,9 +16,9 @@ build/grafos: src/grafos_municipios.c src/dados_ibge.c src/dados_ibge.h include/
 	@mkdir -p build
 	$(CC) $(CFLAGS) src/grafos_municipios.c src/dados_ibge.c -Llib -libge $(RPATH) -lm -o $@
 
-build/q8: src/q8_caixeiro.c
+build/q8: src/q8_caixeiro.c include/ibge_api.h lib/libibge.so
 	@mkdir -p build
-	$(CC) $(CFLAGS) src/q8_caixeiro.c -lm -o $@
+	$(CC) $(CFLAGS) src/q8_caixeiro.c -Llib -libge $(RPATH) -lm -o $@
 
 sample/consulta_cidade: src/consulta_cidade.c src/dados_ibge.c src/dados_ibge.h include/ibge_api.h
 	@mkdir -p sample

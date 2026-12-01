@@ -1,24 +1,98 @@
-# Atividade: grafos e localização de municípios (C)
+# Atividade: grafos e municípios do IBGE
 
-## Estrutura
-- `include/ibge_api.h`: cabeçalho da biblioteca IBGE (do professor)
-- `lib/libibge.so`: biblioteca IBGE compilada (Linux x86-64); faz as consultas ao IBGE usando o `curl`
-- `src/`: código da atividade
+Programa em C que consulta dados de municípios pela biblioteca IBGE e executa
+questões de grafos usando suas coordenadas.
 
-## Como compilar e rodar (Linux ou WSL, com gcc, make e curl instalados)
-```
+## Requisitos
+
+- Linux ou WSL x86-64;
+- GCC, `make` e `curl`;
+- biblioteca fornecida em `lib/libibge.so` e cabeçalho `include/ibge_api.h`.
+
+## Compilar
+
+Na pasta raiz do projeto:
+
+```bash
 make
-./build/grafos 7      # Q7 primeiro: baixa os municípios e enche o cache
-./build/grafos N      # N = 1, 2, 3, 5, 6 ou 7 (opcional: ./build/grafos 7 8 usa 8 processos)
-./build/q8            # Q8 (gera rota_tsp.kml e rota_tsp.svg)
-./sample/consulta_cidade 2304400  # consulta Fortaleza/CE pelo código IBGE
 ```
 
-## Onde a API é chamada
-Em `src/dados_ibge.c`:
-- `listarCodigos()` chama `ibgeListarMunicipios()` (só devolve código e nome);
-- `consultarBiblioteca()` chama `ibgeBuscarMunicipio()` (devolve latitude e longitude).
+Isso compila os programas em `build/` e o exemplo em `sample/`.
 
-Os resultados ficam em `cache_municipios.csv` e `cache_lista.csv`.
-Apague os dois para consultar a API de novo.
-# IBGE-API-connsultasATV
+## Executar as questões
+
+As questões 1, 2, 3, 5, 6 e 7 são executadas pelo programa `grafos`:
+
+```bash
+./build/grafos 1
+./build/grafos 2
+./build/grafos 3
+./build/grafos 5
+./build/grafos 6
+./build/grafos 7
+```
+
+Também é possível iniciar sem argumento; o programa pedirá o número da questão:
+
+```bash
+./build/grafos
+```
+
+| Questão | O que calcula |
+|---|---|
+| 1 | Distância em linha reta entre Pau dos Ferros e Mossoró. |
+| 2 | Dez municípios mais próximos de Pau dos Ferros, considerando RN, PB e CE. |
+| 3 | Municípios do RN a até 100 km de Mossoró e de Pau dos Ferros. |
+| 5 | Verifica uma rota entre Pau dos Ferros e Natal com trechos de até 20 km. |
+| 6 | Procura a menor rota entre Pau dos Ferros e João Pessoa, com trechos de até 30 km. |
+| 7 | Encontra, em cada UF, o município com mais vizinhos a até 15 km. |
+
+A questão 4 não está implementada neste programa. As distâncias são calculadas
+em linha reta usando as coordenadas dos municípios, não por estradas.
+
+### Processos para consultar o IBGE
+
+O comando aceita um segundo argumento opcional para definir quantos processos
+usar nas consultas. O padrão é 4; o máximo é 16:
+
+```bash
+./build/grafos 7 8
+```
+
+Se as consultas falharem ou o serviço do IBGE estiver instável, tente novamente
+mais tarde ou reduza a concorrência:
+
+```bash
+./build/grafos 7 1
+```
+
+## Consultar coordenadas de um município
+
+O programa `q8` pede um código IBGE de sete dígitos e mostra o nome, o código,
+a latitude e a longitude:
+
+```bash
+./build/q8
+```
+
+Também há um exemplo que recebe o código como argumento:
+
+```bash
+./sample/consulta_cidade 2304400
+```
+
+## Cache dos dados
+
+As questões 1 a 7 guardam os municípios consultados em
+`cache_municipios.csv` e a lista de códigos em `cache_lista.csv`. Na primeira
+execução, a questão 7 pode fazer milhares de consultas. Se alguma falhar, rode
+o mesmo comando novamente: os dados já obtidos ficam salvos e o programa tenta
+buscar o que falta.
+
+Para apagar os caches e consultar os dados novamente do zero:
+
+```bash
+rm cache_municipios.csv cache_lista.csv
+```
+
+`make clean` remove os programas compilados, mas preserva os caches.
