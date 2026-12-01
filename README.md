@@ -1,7 +1,10 @@
 # Atividade: grafos e municípios do IBGE
 
+<<<<<<< HEAD
 Programa em C que consulta dados de municípios pela biblioteca IBGE e executa
 questões de grafos usando suas coordenadas.
+=======
+>>>>>>> ee3ed531915bcf91ebfcedb237967cb42eb50932
 
 ## Requisitos
 
