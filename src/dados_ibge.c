@@ -1,25 +1,3 @@
-/*
- * dados_ibge.c - Camada de dados: obtém os municípios pela biblioteca IBGE da disciplina
- *                (ibge_api.h / libibge.so) e guarda um cache em arquivo texto.
- *
- * Por que um cache?
- *   - ibgeListarMunicipios() só devolve CÓDIGO e NOME. As coordenadas só vêm de
- *     ibgeBuscarMunicipio(), que faz consultas HTTP (usando o curl) para CADA município.
- *     A questão 7 precisa de ~5,5 mil municípios; sem cache, toda execução repetiria tudo.
- *   - O cache (cache_municipios.csv) é gravado município a município. Se a execução for
- *     interrompida (Ctrl+C, queda de internet), a próxima continua de onde parou.
- *   - A lista de códigos de todos os municípios também fica guardada (cache_lista.csv). Assim,
- *     depois da primeira carga o programa roda sem internet (útil na apresentação).
- *   - Para apagar o cache e consultar tudo de novo: rm cache_municipios.csv cache_lista.csv
- *
- * Formato de cada linha de cache_municipios.csv:  codigo;nome;uf;latitude;longitude
- * Formato de cache_lista.csv: um código IBGE por linha.
- *
- * Por que processos (fork) e não threads?
- *   - Cada consulta da biblioteca é um processo curl lançado por popen(). Vários processos
- *     independentes deixam as esperas de rede acontecerem ao mesmo tempo, sem depender de a
- *     biblioteca ser segura para threads.
- */
 #define _POSIX_C_SOURCE 200809L   /* fork, waitpid, sleep, _exit com -std=c11 */
 
 #include <errno.h>
@@ -35,13 +13,11 @@
 
 #define ARQUIVO_CACHE  "cache_municipios.csv"
 #define ARQUIVO_LISTA  "cache_lista.csv"
-#define TENTATIVAS     3          /* quantas vezes tentar cada consulta antes de desistir */
+#define TENTATIVAS     3        
 #define MAX_PROCESSOS  16
-#define MAX_FALHAS_SEGUIDAS 3     /* depois disso, supomos que a internet caiu e paramos */
+#define MAX_FALHAS_SEGUIDAS 3    
 
-/* ---------------------------------------------------------------------
- *  Utilidades
- * --------------------------------------------------------------------- */
+
 static void copiarTexto(char *dest, size_t tam, const char *orig)
 {
     size_t n = strlen(orig);
@@ -56,16 +32,15 @@ static int compararCodigo(const void *a, const void *b)
     return (x > y) - (x < y);
 }
 
-/* ---------------------------------------------------------------------
- *  Cache em memória (vetor ordenado por código) e em arquivo
- * --------------------------------------------------------------------- */
+ // Cache em memória (vetor ordenado por código) 
+
 static Cidade *cache = NULL;
 static int nCache = 0, capCache = 0;
 
 static Cidade *procurarNoCache(int codigo)
 {
     Cidade chave;
-    if (nCache == 0) return NULL;                     /* cache vazio: não há o que buscar */
+    if (nCache == 0) return NULL;                     // cache vazio: não há o que buscar 
     chave.codigo = codigo;
     return bsearch(&chave, cache, nCache, sizeof(Cidade), compararCodigo);
 }
@@ -109,10 +84,10 @@ static void lerCache(void)
     nCache = capCache = 0;
 
     f = fopen(ARQUIVO_CACHE, "r");
-    if (!f) return;                                   /* ainda não existe: tudo bem */
+    if (!f) return;                                   
     while (fgets(linha, sizeof linha, f)) {
         Cidade c;
-        if (!lerLinhaCache(linha, &c)) continue;      /* linha quebrada: ignora */
+        if (!lerLinhaCache(linha, &c)) continue;      
         if (nCache == capCache) {
             capCache = capCache ? capCache * 2 : 256;
             cache = realloc(cache, capCache * sizeof(Cidade));
@@ -122,17 +97,14 @@ static void lerCache(void)
     }
     fclose(f);
 
-    if (nCache == 0) return;                          /* arquivo existe, mas está vazio */
+    if (nCache == 0) return;                          
     qsort(cache, nCache, sizeof(Cidade), compararCodigo);
-    int w = 0;                                        /* remove duplicatas (se houver) */
+    int w = 0;                                       
     for (int i = 0; i < nCache; i++)
         if (w == 0 || cache[i].codigo != cache[w - 1].codigo) cache[w++] = cache[i];
     nCache = w;
 }
 
-/* Acrescenta UMA linha ao arquivo. Abre em modo "a" (append) e fecha logo em seguida:
- * cada linha sai num único write(), então vários processos podem gravar ao mesmo tempo
- * sem misturar linhas. */
 static void guardarNoCache(const Cidade *c)
 {
     FILE *f = fopen(ARQUIVO_CACHE, "a");
@@ -141,10 +113,10 @@ static void guardarNoCache(const Cidade *c)
     fclose(f);
 }
 
-/* ---------------------------------------------------------------------
- *  Consulta à biblioteca IBGE
- * --------------------------------------------------------------------- */
-/* ibgeBuscarMunicipio com algumas tentativas (falha de rede costuma ser passageira). */
+
+ //Consulta à biblioteca IBGE
+
+
 static int consultarBiblioteca(int codigo, Cidade *c)
 {
     Municipio m;
@@ -152,7 +124,7 @@ static int consultarBiblioteca(int codigo, Cidade *c)
 
     for (int t = 1; t <= TENTATIVAS; t++) {
         st = ibgeBuscarMunicipio(codigo, &m);
-        if (st == IBGE_OK || st == IBGE_ERRO_ARGUMENTO) break;   /* argumento inválido não melhora */
+        if (st == IBGE_OK || st == IBGE_ERRO_ARGUMENTO) break;   
         if (t < TENTATIVAS) sleep(1);
     }
     if (st != IBGE_OK) {
@@ -167,7 +139,7 @@ static int consultarBiblioteca(int codigo, Cidade *c)
     return 1;
 }
 
-/* Lista de códigos (vetor dinâmico) usada pela listagem. */
+// Lista de códigos 
 typedef struct { int *codigos; int n, cap; } Lista;
 
 static void adicionarCodigo(Lista *l, int codigo)
@@ -180,15 +152,15 @@ static void adicionarCodigo(Lista *l, int codigo)
     l->codigos[l->n++] = codigo;
 }
 
-/* Chamada uma vez por município da API (a biblioteca só informa código e nome). */
+
 static int coletar(int codigo, const char *nome, void *contexto)
 {
     (void)nome;
     adicionarCodigo(contexto, codigo);
-    return 1;                                         /* diferente de zero = continuar */
+    return 1;                                        
 }
 
-/* Lê a lista salva numa execução anterior. Devolve 1 se existia. */
+// Lê a lista salva numa execução anterior
 static int lerListaCache(Lista *l)
 {
     char linha[64];
@@ -202,7 +174,7 @@ static int lerListaCache(Lista *l)
     return l->n > 0;
 }
 
-/* Grava num arquivo temporário e só então renomeia: o arquivo final nunca fica pela metade. */
+// Grava num arquivo temporário e só então renomeia: o arquivo final nunca fica pela metade. 
 static void guardarLista(const Lista *l)
 {
     FILE *f = fopen(ARQUIVO_LISTA ".tmp", "w");
@@ -211,8 +183,7 @@ static void guardarLista(const Lista *l)
     if (fclose(f) == 0) rename(ARQUIVO_LISTA ".tmp", ARQUIVO_LISTA);
 }
 
-/* Devolve (em *saida) os códigos dos municípios das UFs pedidas. Usa a lista em cache;
- * se ela não existir, chama ibgeListarMunicipios e guarda o resultado. */
+
 static int listarCodigos(const int *ufs, int nUF, int **saida)
 {
     Lista l = { NULL, 0, 0 };
@@ -221,7 +192,7 @@ static int listarCodigos(const int *ufs, int nUF, int **saida)
     if (!lerListaCache(&l)) {
         IbgeStatus st = IBGE_ERRO_CONEXAO;
         for (int t = 1; t <= TENTATIVAS; t++) {
-            l.n = 0;                                  /* recomeça a coleta a cada tentativa */
+            l.n = 0;                                  
             st = ibgeListarMunicipios(coletar, &l);
             if (st == IBGE_OK) break;
             if (t < TENTATIVAS) sleep(1);
@@ -235,7 +206,7 @@ static int listarCodigos(const int *ufs, int nUF, int **saida)
 
     sel = malloc((l.n + 1) * sizeof(int));
     if (!sel) { fprintf(stderr, "Sem memória\n"); exit(1); }
-    for (int i = 0; i < l.n; i++) {                   /* a UF é o código dividido por 100000 */
+    for (int i = 0; i < l.n; i++) {                  
         int uf = l.codigos[i] / 100000;
         for (int j = 0; j < nUF; j++)
             if (ufs[j] == uf) { sel[n++] = l.codigos[i]; break; }
@@ -249,16 +220,11 @@ static int listarCodigos(const int *ufs, int nUF, int **saida)
     return n;
 }
 
-/* ---------------------------------------------------------------------
- *  Download (sequencial ou em vários processos)
- * --------------------------------------------------------------------- */
-/* Processa os itens inicio, inicio+passo, inicio+2*passo... Devolve quantas falhas teve.
- * Uma falha isolada (um município problemático) é tolerada; várias seguidas indicam que a
- * internet caiu, e então paramos logo em vez de insistir em centenas de municípios. */
+
 static int baixarFatia(const int *codigos, int n, int inicio, int passo)
 {
     int falhas = 0, seguidas = 0, feitos = 0;
-    int total = (n - inicio + passo - 1) / passo;     /* quantos itens esta fatia processa */
+    int total = (n - inicio + passo - 1) / passo;     
 
     for (int i = inicio; i < n; i += passo) {
         Cidade c;
@@ -280,8 +246,7 @@ static int baixarFatia(const int *codigos, int n, int inicio, int passo)
     return falhas;
 }
 
-/* Divide a lista entre 'processos' filhos (o filho k pega os itens k, k+P, k+2P...).
- * Devolve 1 se tudo deu certo. */
+
 static int baixar(const int *codigos, int n, int processos)
 {
     pid_t filhos[MAX_PROCESSOS];
@@ -293,15 +258,15 @@ static int baixar(const int *codigos, int n, int processos)
 
     if (processos == 1) return baixarFatia(codigos, n, 0, 1) == 0;
 
-    fflush(NULL);                                     /* evita saída duplicada nos filhos */
+    fflush(NULL);                                     
     for (int k = 0; k < processos; k++) {
         pid_t pid = fork();
         if (pid < 0) { perror("fork"); ok = 0; break; }
-        if (pid == 0)                                 /* processo filho */
+        if (pid == 0)                                
             _exit(baixarFatia(codigos, n, k, processos) == 0 ? 0 : 1);
         filhos[lancados++] = pid;
     }
-    for (int k = 0; k < lancados; k++) {              /* o pai espera todos terminarem */
+    for (int k = 0; k < lancados; k++) {             
         int status = 0;
         pid_t r;
         do { r = waitpid(filhos[k], &status, 0); } while (r < 0 && errno == EINTR);
@@ -310,9 +275,8 @@ static int baixar(const int *codigos, int n, int processos)
     return ok;
 }
 
-/* ---------------------------------------------------------------------
- *  Interface pública
- * --------------------------------------------------------------------- */
+
+
 int dadosBuscarCidade(int codigo, Cidade *saida)
 {
     const Cidade *c;
@@ -340,7 +304,7 @@ int dadosCarregarUFs(const int *ufs, int nUF, Cidade *vetor, int max, int proces
     }
 
     lerCache();
-    for (int i = 0; i < total; i++)                   /* quais ainda não estão no cache? */
+    for (int i = 0; i < total; i++)                   
         if (!procurarNoCache(codigos[i])) faltam[nFaltam++] = codigos[i];
 
     if (nFaltam > 0) {
@@ -351,7 +315,7 @@ int dadosCarregarUFs(const int *ufs, int nUF, Cidade *vetor, int max, int proces
                             "baixado e só o restante será consultado.\n");
             exit(1);
         }
-        lerCache();                                   /* inclui o que os filhos gravaram */
+        lerCache();                                   
     }
 
     for (int i = 0; i < total; i++) {
@@ -362,7 +326,7 @@ int dadosCarregarUFs(const int *ufs, int nUF, Cidade *vetor, int max, int proces
         }
         vetor[n++] = *c;
     }
-    qsort(vetor, n, sizeof(Cidade), compararCodigo);  /* ordem estável: por código IBGE */
+    qsort(vetor, n, sizeof(Cidade), compararCodigo);  
 
     free(faltam);
     free(codigos);
