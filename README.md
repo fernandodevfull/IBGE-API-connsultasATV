@@ -37,7 +37,7 @@ Também é possível iniciar sem argumento; o programa pedirá o número da ques
 | Questão | O que calcula |
 |---|---|
 | 1 | Distância em linha reta entre Pau dos Ferros e Mossoró. |
-| 2 | Dez municípios mais próximos de Pau dos Ferros, considerando RN, PB e CE. |
+| 2 | Municípios de todo o Brasil a até 30 km do município informado pelo código IBGE. |
 | 3 | Municípios do RN a até 100 km de Mossoró e de Pau dos Ferros. |
 | 5 | Verifica uma rota entre Pau dos Ferros e Natal com trechos de até 20 km. |
 | 6 | Procura a menor rota entre Pau dos Ferros e João Pessoa, com trechos de até 30 km. |
@@ -45,6 +45,10 @@ Também é possível iniciar sem argumento; o programa pedirá o número da ques
 
 A questão 4 não está implementada neste programa. As distâncias são calculadas
 em linha reta usando as coordenadas dos municípios, não por estradas.
+
+Na questão 2, informe o código IBGE de sete dígitos quando solicitado. Por
+exemplo, use `2400208` para Assú. O programa lista todos os outros municípios
+que ficam a até 30 km, em ordem de distância.
 
 ### Processos para consultar o IBGE
 

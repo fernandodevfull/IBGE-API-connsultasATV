@@ -8,7 +8,7 @@
 #define PI 3.14159265358979323846
 #define KM_POR_GRAU (RAIO_TERRA_KM * PI / 180.0)  
 
-#define MAX_MUN 5600                               
+#define MAX_MUN 6000
 
 
 #define COD_PAU_DOS_FERROS 2409407
@@ -247,7 +247,7 @@ static void questao1(void)
            "distância de uma rota por rodovias, que costuma ser maior.\n");
 }
 
- //Questão 2 - 10 cidades mais próximas de Pau dos Ferros (RN, PB e CE)
+ //Questão 2 - municípios a até 30 km do código IBGE informado
 typedef struct { const Cidade *cidade; double dist; } Par;     
 
 static int compararPar(const void *x, const void *y)
@@ -258,27 +258,44 @@ static int compararPar(const void *x, const void *y)
 
 static void questao2(void)
 {
-    const int ufs[3] = {UF_RN, UF_PB, UF_CE};
+    const double LIMITE_KM = 30.0;
+    int codigo;
+    printf("Digite o código IBGE de 7 dígitos da cidade: ");
+    if (scanf("%d", &codigo) != 1 || codigo < 1000000 || codigo > 9999999) {
+        fprintf(stderr, "Código IBGE inválido.\n");
+        return;
+    }
+
     Cidade *v = malloc(MAX_MUN * sizeof(Cidade));
-    int n = carregarUFs(ufs, 3, v, MAX_MUN);
-    int ref = indicePorCodigo(v, n, COD_PAU_DOS_FERROS);
-    if (ref < 0) { fprintf(stderr, "Pau dos Ferros não encontrado.\n"); free(v); return; }
+    if (!v) { fprintf(stderr, "Sem memória.\n"); return; }
+    int n = carregarUFs(TODAS_UFS, sizeof TODAS_UFS / sizeof TODAS_UFS[0], v, MAX_MUN);
+    int ref = indicePorCodigo(v, n, codigo);
+    if (ref < 0) {
+        fprintf(stderr, "Município com código IBGE %d não encontrado.\n", codigo);
+        free(v);
+        return;
+    }
 
     Par *pares = malloc(n * sizeof(Par));
+    if (!pares) { fprintf(stderr, "Sem memória.\n"); free(v); return; }
     int m = 0;
     for (int i = 0; i < n; i++) {
-        if (i == ref) continue;                                 
-        pares[m].cidade = &v[i];
-        pares[m].dist = distancia(&v[ref], &v[i]);
-        m++;
+        if (i == ref) continue;
+        double km = distancia(&v[ref], &v[i]);
+        if (km <= LIMITE_KM) {
+            pares[m].cidade = &v[i];
+            pares[m].dist = km;
+            m++;
+        }
     }
     qsort(pares, m, sizeof(Par), compararPar);
 
-    printf("Os 10 municípios mais próximos de %s (%d municípios de RN, PB e CE analisados):\n\n",
-           v[ref].nome, n);
-    for (int k = 0; k < 10 && k < m; k++)
+    printf("Municípios a até %.0f km de %s/%s (IBGE %d):\n\n",
+           LIMITE_KM, v[ref].nome, v[ref].uf, v[ref].codigo);
+    for (int k = 0; k < m; k++)
         printf("%2d) %s/%s (IBGE %d): %.2f km\n", k + 1, pares[k].cidade->nome,
                pares[k].cidade->uf, pares[k].cidade->codigo, pares[k].dist);
+    if (m == 0) printf("Nenhum outro município encontrado nesse raio.\n");
 
     free(pares);
     free(v);

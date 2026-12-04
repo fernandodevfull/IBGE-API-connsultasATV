@@ -18,7 +18,7 @@
 #define MAX_FALHAS_SEGUIDAS 3    
 
 
-static void copiarTexto(char *dest, size_t tam, const char *orig)
+static void copiarTexto(char *dest, size_t tam, const char *orig) 
 {
     size_t n = strlen(orig);
     if (n >= tam) n = tam - 1;
@@ -313,7 +313,6 @@ int dadosCarregarUFs(const int *ufs, int nUF, Cidade *vetor, int max, int proces
         if (!baixar(faltam, nFaltam, processos)) {
             fprintf(stderr, "Alguns municípios falharam. Rode de novo: o cache guarda o que já foi "
                             "baixado e só o restante será consultado.\n");
-            exit(1);
         }
         lerCache();                                   
     }
@@ -321,8 +320,9 @@ int dadosCarregarUFs(const int *ufs, int nUF, Cidade *vetor, int max, int proces
     for (int i = 0; i < total; i++) {
         const Cidade *c = procurarNoCache(codigos[i]);
         if (!c) {
-            fprintf(stderr, "O município %d não está no cache. Rode de novo.\n", codigos[i]);
-            exit(1);
+            fprintf(stderr, "Ignorando o município %d: dados não disponíveis no cache nem na API.\n",
+                    codigos[i]);
+            continue;
         }
         vetor[n++] = *c;
     }
